@@ -115,7 +115,7 @@ jobs:
           git sparse-checkout set iPhoneOS16.5.sdk
           cp -R iPhoneOS16.5.sdk "$HOME/theos/sdks/"
       - name: Install ldid
-        run: brew install ldid
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install ldid
       - name: Build
         run: |
           set -euxo pipefail
