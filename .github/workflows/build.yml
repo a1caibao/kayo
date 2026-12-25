@@ -1,0 +1,108 @@
+name: Build KayokoOpen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write tweak sources
+        run: |
+          cat > Makefile <<'MKEOF'
+          TARGET := iphone:clang:latest:15.0
+          ARCHS := arm64e
+
+          include $(THEOS)/makefiles/common.mk
+
+          TWEAK_NAME := KayokoOpen
+          KayokoOpen_FILES := KayokoOpen.xm
+          KayokoOpen_CFLAGS := -fobjc-arc -Wno-deprecated-declarations
+          KayokoOpen_FRAMEWORKS := Foundation UIKit
+
+          include $(THEOS_MAKE_PATH)/tweak.mk
+          MKEOF
+          cat > control <<'CTLEOF'
+          Package: com.caibao.kayokoopen
+          Name: KayokoOpen
+          Version: 0.0.1
+          Architecture: iphoneos-arm64e
+          Description: kayoko:// URL bridge for TrollOpen ARC menu (posts com.82flex.kayoko.core.show)
+          Maintainer: caibao
+          Author: caibao
+          Section: Tweaks
+          Depends: mobilesubstrate
+          CTLEOF
+          cat > KayokoOpen.xm <<'XMEOF'
+          #import <UIKit/UIKit.h>
+          #import <CoreFoundation/CoreFoundation.h>
+
+          static BOOL isKayokoURL(NSURL *url) {
+              if (![url isKindOfClass:[NSURL class]]) return NO;
+              NSString *s = url.scheme.lowercaseString;
+              if (!s) return NO;
+              return [s isEqualToString:@"kayoko"] || [s isEqualToString:@"kayoko-clipboard"] || [s isEqualToString:@"kayokoshow"];
+          }
+
+          static void kayokoShow(void) {
+              CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                                   CFSTR("com.82flex.kayoko.core.show"), NULL, NULL, true);
+          }
+
+          %hook UIApplication
+
+          - (void)openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options completionHandler:(void (^)(BOOL))completionHandler {
+              if (isKayokoURL(url)) {
+                  kayokoShow();
+                  if (completionHandler) completionHandler(YES);
+                  return;
+              }
+              %orig;
+          }
+
+          %end
+          XMEOF
+          cat > KayokoOpen.plist <<'PLEOF'
+          {
+              Filter = {
+                  Bundles = ("com.apple.springboard");
+              };
+          }
+          PLEOF
+      - name: Install Theos (roothide fork)
+        run: |
+          set -euxo pipefail
+          git clone --recursive --depth=1 --single-branch https://github.com/roothide/theos.git "$HOME/theos"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+      - name: Install iOS SDK (iPhoneOS16.5)
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/sdks
+          cd /tmp/sdks
+          git sparse-checkout set iPhoneOS16.5.sdk
+          cp -R iPhoneOS16.5.sdk "$HOME/theos/sdks/"
+      - name: Build
+        run: |
+          set -euxo pipefail
+          rm -rf packages
+          make clean || true
+          THEOS_PACKAGE_SCHEME=roothide make package FINALPACKAGE=1
+          ls -l packages/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KayokoOpen-roothide
+          path: packages/*.deb
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: KayokoOpen build ${{ github.run_number }}
+          files: packages/*.deb
+          fail_on_unmatched_files: true
