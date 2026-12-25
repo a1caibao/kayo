@@ -56,6 +56,7 @@ jobs:
           }
 
           @interface SpringBoard : UIApplication
+          - (void)applicationOpenURL:(NSURL *)url;
           - (void)_openURLCore:(id)url display:(id)display animating:(BOOL)animating activationSettings:(id)activationSettings origin:(id)origin withResult:(id)result;
           @end
 
@@ -73,6 +74,14 @@ jobs:
           %end
 
           %hook SpringBoard
+
+          - (void)applicationOpenURL:(NSURL *)url {
+              if (isKayokoURL(url)) {
+                  kayokoShow();
+                  return;
+              }
+              %orig;
+          }
 
           - (void)_openURLCore:(id)url display:(id)display animating:(BOOL)animating activationSettings:(id)activationSettings origin:(id)origin withResult:(id)result {
               if ([url isKindOfClass:[NSURL class]] && isKayokoURL(url)) {
@@ -98,13 +107,6 @@ jobs:
           git clone --recursive --depth=1 --single-branch https://github.com/roothide/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-      - name: Install signing tool
-        run: |
-          set -euxo pipefail
-          curl -L --fail -o "$HOME/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
-          chmod +x "$HOME/ldid"
-          mkdir -p "$HOME/theos/bin"
-          ln -sf "$HOME/ldid" "$HOME/theos/bin/ldid"
       - name: Install iOS SDK (iPhoneOS16.5)
         run: |
           set -euxo pipefail
