@@ -81,6 +81,10 @@ jobs:
           git clone --recursive --depth=1 --single-branch https://github.com/roothide/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+      - name: Install signing tool
+        run: |
+          set -euxo pipefail
+          brew install ldid
       - name: Install iOS SDK (iPhoneOS16.5)
         run: |
           set -euxo pipefail
