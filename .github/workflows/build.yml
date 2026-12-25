@@ -84,7 +84,10 @@ jobs:
       - name: Install signing tool
         run: |
           set -euxo pipefail
-          brew install ldid
+          curl -L --fail -o "$HOME/ldid" https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          chmod +x "$HOME/ldid"
+          mkdir -p "$HOME/theos/bin"
+          ln -sf "$HOME/ldid" "$HOME/theos/bin/ldid"
       - name: Install iOS SDK (iPhoneOS16.5)
         run: |
           set -euxo pipefail
